@@ -144,6 +144,10 @@ cd "php-${PHP_VERSION}"
 echo ""
 echo "[4/7] Configuring PHP with Bitnami-compatible options..."
 echo "Target directory: ${VERSIONED_INSTALL_DIR}"
+
+# Use system pkg-config to avoid Bitnami path conflicts
+export PKG_CONFIG=/usr/bin/pkg-config
+
 ./configure \
     --prefix="${VERSIONED_INSTALL_DIR}" \
     --sbindir="${VERSIONED_INSTALL_DIR}/sbin" \
@@ -181,7 +185,7 @@ echo "Target directory: ${VERSIONED_INSTALL_DIR}"
     --with-ldap-sasl \
     --with-libedit \
     --with-mysqli=mysqlnd \
-    --with-openssl \
+    --with-openssl=/usr \
     --with-pdo-mysql=mysqlnd \
     --with-pdo-pgsql \
     --with-pdo-sqlite \
