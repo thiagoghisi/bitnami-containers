@@ -1,19 +1,26 @@
-# PHP 7.2.24 Quick Start Guide
+# PHP 7.2.24 Quick Start Guide (Production-Hardened)
 
 ## TL;DR - Fastest Installation
 
 ```bash
 # On your Bitnami WordPress server (as root)
+# Step 1: Create swap (4GB RAM needs 2GB swap)
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && \
+  sudo mkswap /swapfile && sudo swapon /swapfile && free -h
+
+# Step 2: Download and run build script
 cd /tmp
-wget https://raw.githubusercontent.com/YOUR_REPO/php-7.2.24-build/build-php-7.2.24.sh
+wget https://raw.githubusercontent.com/thiagoghisi/bitnami-containers/claude/upgrade-php-7-2-production-hardened/php-7.2.24-build/build-php-7.2.24.sh
 chmod +x build-php-7.2.24.sh
-/opt/bitnami/ctlscript.sh stop
-./build-php-7.2.24.sh
-/opt/bitnami/ctlscript.sh start
+sudo /opt/bitnami/ctlscript.sh stop
+sudo ./build-php-7.2.24.sh
+sudo /opt/bitnami/ctlscript.sh start
 ```
 
 **Build time:** 20-30 minutes
 **Success indicator:** `/opt/bitnami/php/bin/php -v` shows PHP 7.2.24
+**Installation:** `/opt/bitnami/php-7.2.24/` (versioned directory)
+**Active symlink:** `/opt/bitnami/php -> php-7.2.24`
 
 ---
 
@@ -51,14 +58,49 @@ Bitnami removed PHP 7.2.24 installer:
 
 ---
 
+## What's New in Production-Hardened Version?
+
+✅ **Versioned installation** - PHP installs to `/opt/bitnami/php-7.2.24/`
+✅ **Atomic symlink** - Zero-downtime switching via symlink
+✅ **Instant rollback** - Switch back in < 10 seconds
+✅ **Missing dependencies fixed** - Added libonig-dev, libsasl2-dev, libzip-dev
+✅ **PHP-FPM validation** - Tests config before restart
+✅ **Extension verification** - Confirms WordPress requirements
+✅ **Proper permissions** - daemon:daemon ownership
+✅ **Swap detection** - Warns if no swap (prevents OOM)
+
+See `PRODUCTION_IMPROVEMENTS.md` for full details.
+
+---
+
 ## If Something Goes Wrong
 
+### Instant Rollback (Symlink Method - < 10 seconds)
+
 ```bash
-# Restore backup
-/opt/bitnami/ctlscript.sh stop
-rm -rf /opt/bitnami/php
-mv /opt/bitnami/php.backup.* /opt/bitnami/php
-/opt/bitnami/ctlscript.sh start
+# Stop services
+sudo /opt/bitnami/ctlscript.sh stop
+
+# Switch back to previous version
+sudo rm /opt/bitnami/php
+sudo mv /opt/bitnami/php.previous.* /opt/bitnami/php
+
+# Start services
+sudo /opt/bitnami/ctlscript.sh start
+```
+
+### Full Restore (Backup Method - 1-2 minutes)
+
+```bash
+# Stop services
+sudo /opt/bitnami/ctlscript.sh stop
+
+# Restore from backup
+sudo rm -rf /opt/bitnami/php
+sudo mv /opt/bitnami/php.backup.* /opt/bitnami/php
+
+# Start services
+sudo /opt/bitnami/ctlscript.sh start
 ```
 
 ---

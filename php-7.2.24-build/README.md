@@ -1,4 +1,4 @@
-# PHP 7.2.24 for Bitnami WordPress - Rebuild Guide
+# PHP 7.2.24 for Bitnami WordPress - Production-Hardened Build
 
 ## Problem Statement
 
@@ -6,7 +6,18 @@ Bitnami removed the PHP 7.2.24 Stacksmith installer from their downloads:
 - Original URL (404): `https://downloads.bitnami.com/files/stacksmith/php-7.2.24-0-linux-x64-installer.run`
 - Tarball URLs (403): Both Debian and Oracle Linux tarballs are blocked
 
-This guide provides **three working solutions** to install PHP 7.2.24 for New Relic agent compatibility.
+This guide provides **production-hardened solutions** to install PHP 7.2.24 for New Relic agent compatibility.
+
+## Production-Hardened Features
+
+✅ **Versioned Installation** - Installs to `/opt/bitnami/php-7.2.24/` with symlink
+✅ **Atomic Switching** - Zero-downtime deployment via symlink
+✅ **Instant Rollback** - Revert in < 10 seconds
+✅ **Complete Dependencies** - All WordPress/New Relic requirements
+✅ **PHP-FPM Validation** - Tests configuration before restart
+✅ **Proper Permissions** - daemon:daemon ownership for Bitnami
+✅ **Extension Verification** - Confirms all required extensions
+✅ **Swap Detection** - Prevents OOM during compilation
 
 ---
 
@@ -37,48 +48,93 @@ sudo su -
 ### Installation Steps
 
 ```bash
-# 1. Download the build script
+# 1. Create swap (4GB RAM = 2GB swap recommended)
+fallocate -l 2G /swapfile && chmod 600 /swapfile && \
+  mkswap /swapfile && swapon /swapfile && free -h
+
+# 2. Download the build script
 cd /tmp
-wget https://raw.githubusercontent.com/YOUR_REPO/php-7.2.24-build/build-php-7.2.24.sh
+wget https://raw.githubusercontent.com/thiagoghisi/bitnami-containers/claude/upgrade-php-7-2-production-hardened/php-7.2.24-build/build-php-7.2.24.sh
 chmod +x build-php-7.2.24.sh
 
-# 2. Stop services
+# 3. Stop services
 /opt/bitnami/ctlscript.sh stop
 
-# 3. Run the build script (takes 20-30 minutes)
+# 4. Run the build script (takes 20-30 minutes)
 ./build-php-7.2.24.sh
 
-# 4. Verify installation
+# 5. Verify installation
 /opt/bitnami/php/bin/php -v
 # Should output: PHP 7.2.24 (cli) ...
 
-# 5. Install New Relic agent
-# Follow New Relic's installation guide for PHP 7.2
+# 6. Verify PHP-FPM (already done by script, but double-check)
+/opt/bitnami/php/sbin/php-fpm -t
 
-# 6. Restart services
+# 7. Restart services
 /opt/bitnami/ctlscript.sh start
+
+# 8. Verify WordPress loads correctly
+curl -I http://localhost/
+
+# 9. Install New Relic agent (now compatible)
+# Follow New Relic's installation guide for PHP 7.2
 ```
 
 ### What the Script Does
 
 1. ✅ Backs up existing `/opt/bitnami/php` installation
-2. ✅ Installs all build dependencies
-3. ✅ Downloads PHP 7.2.24 source from php.net/museum.php.net
-4. ✅ Compiles with Bitnami-compatible paths and extensions
-5. ✅ Installs to `/opt/bitnami/php`
-6. ✅ Creates default php.ini configuration
-7. ✅ Cleans up build artifacts
+2. ✅ Checks system resources (warns if no swap)
+3. ✅ Installs all build dependencies (including missing libonig-dev, libsasl2-dev, libzip-dev)
+4. ✅ Downloads PHP 7.2.24 source from php.net/museum.php.net
+5. ✅ Compiles with production-hardened configure flags
+6. ✅ **Installs to `/opt/bitnami/php-7.2.24/` (versioned directory)**
+7. ✅ **Creates atomic symlink: `/opt/bitnami/php -> php-7.2.24`**
+8. ✅ Sets proper permissions (daemon:daemon)
+9. ✅ Validates PHP-FPM configuration
+10. ✅ Verifies all WordPress-required extensions
+11. ✅ Cleans up build artifacts
 
-### Rollback Procedure
+### Installation Structure
 
-If something goes wrong:
+```
+/opt/bitnami/
+├── php -> php-7.2.24 (symlink - points to active version)
+├── php-7.2.24/ (versioned installation)
+│   ├── bin/
+│   ├── sbin/
+│   ├── etc/
+│   └── var/
+├── php.backup.20251110_120000/ (original installation)
+└── php.previous.1699622400 (previous symlink, if applicable)
+```
+
+### Rollback Procedures
+
+#### Instant Rollback (< 10 seconds)
 
 ```bash
 # Stop services
 /opt/bitnami/ctlscript.sh stop
 
-# Restore backup (timestamp will vary)
-rm -rf /opt/bitnami/php
+# Switch symlink back
+rm /opt/bitnami/php
+mv /opt/bitnami/php.previous.* /opt/bitnami/php
+
+# Restart services
+/opt/bitnami/ctlscript.sh start
+```
+
+#### Full Restore (1-2 minutes)
+
+```bash
+# Stop services
+/opt/bitnami/ctlscript.sh stop
+
+# Remove new version
+rm -rf /opt/bitnami/php-7.2.24
+rm -f /opt/bitnami/php
+
+# Restore backup
 mv /opt/bitnami/php.backup.YYYYMMDD_HHMMSS /opt/bitnami/php
 
 # Restart services
